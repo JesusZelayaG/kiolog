@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:kiolog/core/theme/app_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:kiolog/core/database/app_database.dart';
+import 'package:kiolog/features/exercise/domain/set_plan.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:kiolog/shared/widgets/exercise_reference.dart';
 import 'package:kiolog/shared/widgets/vitality_card.dart';
@@ -24,7 +25,7 @@ class _ExerciseSessionPageState extends State<ExerciseSessionPage> {
   int? _expandedItemId;
 
   // Filas de series por item.id. Se inicializan la primera vez que se expande.
-  final Map<int, List<_SetRowData>> _itemRows = {};
+  final Map<int, List<_SetGroupRow>> _itemRows = {};
 
   @override
   void initState() {
@@ -36,10 +37,9 @@ class _ExerciseSessionPageState extends State<ExerciseSessionPage> {
 
   @override
   void dispose() {
-    for (final rows in _itemRows.values) {
-      for (final row in rows) {
-        row.repsCtrl.dispose();
-        row.weightCtrl.dispose();
+    for (final groups in _itemRows.values) {
+      for (final g in groups) {
+        g.dispose();
       }
     }
     super.dispose();
@@ -155,9 +155,8 @@ class _ExerciseSessionPageState extends State<ExerciseSessionPage> {
               ),
               subtitle: BlocBuilder<ExerciseWeightUnitCubit, String>(
                 builder: (ctx, unit) => Text(
-                  '${item.sets} series × ${item.repsLabel ?? item.reps} reps'
-                  '${item.weightKg != null ? ' @ ${item.weightKg}$unit' : ''}'
-                  '${item.notes == null ? '' : '\n${item.notes}'}',
+                  setPlanSummary(itemSets(item, state.sessionSetDefs[item.id]), unit, repsLabel: item.repsLabel) +
+                      (item.notes == null ? '' : '\n${item.notes}'),
                 ),
               ),
               trailing: (item.referenceUrl == null && item.mediaId == null) || isExpanded
@@ -213,201 +212,167 @@ class _ExerciseSessionPageState extends State<ExerciseSessionPage> {
 
   // ── Lógica de filas ────────────────────────────────────────────────────────
 
+  /// Las series de la sesión para un ejercicio: del plan (con sus bajadas)
+  /// y, si se retoma la sesión, lo que ya se guardó, unido por número de serie.
   void _initRowsIfNeeded(ExerciseRoutineItem item, ExerciseState state) {
     if (_itemRows.containsKey(item.id)) return;
 
-    final defs = state.sessionSetDefs[item.id] ?? [];
-    final savedSets = state.sessionSets
-        .where((s) => s.exerciseName == item.exerciseName)
-        .toList()
+    final defs = [...state.sessionSetDefs[item.id] ?? <ExerciseRoutineSetDef>[]]
       ..sort((a, b) => a.setNumber.compareTo(b.setNumber));
+    final saved = {
+      for (final s in state.sessionSets.where((s) => s.exerciseName == item.exerciseName)) s.setNumber: s,
+    };
+    final mainType = item.setType.startsWith('pyramid') ? 'pyramid' : 'normal';
 
-    final rows = <_SetRowData>[];
+    _SetRow row(int number, int reps, double? weight) {
+      final log = saved[number];
+      return _SetRow(
+        setNumber: number,
+        reps: log != null ? '${log.reps}' : (reps > 0 ? '$reps' : ''),
+        weight: formatWeight(log != null ? log.weightKg : weight),
+        savedId: log?.id,
+      );
+    }
 
+    final groups = <_SetGroupRow>[];
     if (defs.isNotEmpty) {
       for (final def in defs) {
-        final saved = savedSets.length >= def.setNumber
-            ? savedSets[def.setNumber - 1]
-            : null;
-        rows.add(_SetRowData(
-          displayNumber: def.setNumber,
-          setType: def.dropOfSetNumber != null
-              ? 'drop'
-              : item.setType.startsWith('pyramid')
-                  ? 'pyramid'
-                  : 'normal',
-          parentSetNumber: def.dropOfSetNumber,
-          repsCtrl: TextEditingController(
-            text: saved != null
-                ? '${saved.reps}'
-                : def.reps > 0
-                    ? '${def.reps}'
-                    : '',
-          ),
-          weightCtrl: TextEditingController(
-            text: saved != null
-                ? (saved.weightKg?.toString() ?? '')
-                : (def.weightKg?.toString() ?? ''),
-          ),
-          saved: saved != null,
-          savedSetLogId: saved?.id,
-        ));
+        final r = row(def.setNumber, def.reps, def.weightKg);
+        if (def.dropOfSetNumber == null) {
+          groups.add(_SetGroupRow(r, setType: mainType));
+        } else if (groups.isNotEmpty) {
+          groups.last.drops.add(r);
+        }
       }
     } else {
       for (var i = 1; i <= item.sets; i++) {
-        final saved = savedSets.length >= i ? savedSets[i - 1] : null;
-        rows.add(_SetRowData(
-          displayNumber: i,
-          setType: saved?.setType ?? 'normal',
-          repsCtrl: TextEditingController(
-            text: saved != null ? '${saved.reps}' : '',
-          ),
-          weightCtrl: TextEditingController(
-            text: saved?.weightKg?.toString() ?? '',
-          ),
-          saved: saved != null,
-          savedSetLogId: saved?.id,
-        ));
+        groups.add(_SetGroupRow(row(i, item.reps, item.weightKg), setType: mainType));
       }
     }
 
-    _itemRows[item.id] = rows;
+    // Series o bajadas extra que se guardaron fuera del plan.
+    final known = {for (final g in groups) ...[g.main.setNumber, ...g.drops.map((d) => d.setNumber)]};
+    final extras = saved.values.where((s) => !known.contains(s.setNumber)).toList()
+      ..sort((a, b) => a.setNumber.compareTo(b.setNumber));
+    for (final log in extras) {
+      final r = row(log.setNumber, log.reps, log.weightKg);
+      final parent = log.dropOfSetId == null
+          ? null
+          : groups.cast<_SetGroupRow?>().firstWhere((g) => g!.main.savedId == log.dropOfSetId, orElse: () => null);
+      if (parent != null) {
+        parent.drops.add(r);
+      } else {
+        groups.add(_SetGroupRow(r, setType: log.setType == 'drop' ? 'normal' : log.setType));
+      }
+    }
+
+    _itemRows[item.id] = groups;
   }
 
+  /// Marca como guardadas las filas que ya están en la base.
   void _syncSavedRows(ExerciseState state) {
+    final routineId = state.activeSession?.routineId;
+    if (routineId == null) return;
+    final items = state.routineItemsByRoutine[routineId] ?? [];
     for (final entry in _itemRows.entries) {
-      final itemId = entry.key;
-      final rows = entry.value;
-
-      final routineId = state.activeSession?.routineId;
-      if (routineId == null) continue;
-      final items = state.routineItemsByRoutine[routineId] ?? [];
-      final item = items
-          .cast<ExerciseRoutineItem?>()
-          .firstWhere((i) => i?.id == itemId, orElse: () => null);
+      final item = items.cast<ExerciseRoutineItem?>().firstWhere((i) => i?.id == entry.key, orElse: () => null);
       if (item == null) continue;
-
-      final savedSets = state.sessionSets
-          .where((s) => s.exerciseName == item.exerciseName)
-          .toList();
-
-      for (final row in rows) {
-        if (row.saved) continue;
-        final match = savedSets.cast<ExerciseSetLog?>().firstWhere(
-              (s) => s?.setNumber == row.displayNumber,
-              orElse: () => null,
-            );
-        if (match != null) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              setState(() {
-                row.saved = true;
-                row.savedSetLogId = match.id;
-              });
-            }
-          });
-        }
-      }
+      final saved = {
+        for (final s in state.sessionSets.where((s) => s.exerciseName == item.exerciseName)) s.setNumber: s.id,
+      };
+      final pending = [
+        for (final g in entry.value) ...[g.main, ...g.drops],
+      ].where((r) => !r.saved && saved.containsKey(r.setNumber)).toList();
+      if (pending.isEmpty) continue;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          for (final r in pending) {
+            r.savedId = saved[r.setNumber];
+          }
+        });
+      });
     }
   }
 
   // ── Acciones ───────────────────────────────────────────────────────────────
 
-  void _addRow(ExerciseRoutineItem item, String setType) {
-    final rows = _itemRows[item.id] ??= [];
-    final nextNumber = rows.isEmpty ? 1 : rows.last.displayNumber + 1;
-    setState(() {
-      rows.add(_SetRowData(
-        displayNumber: nextNumber,
-        setType: setType,
-        repsCtrl: TextEditingController(),
-        weightCtrl: TextEditingController(),
-      ));
-    });
+  /// El siguiente número libre: series y bajadas se guardan numeradas en orden.
+  int _nextSetNumber(List<_SetGroupRow> groups) {
+    var max = 0;
+    for (final g in groups) {
+      for (final r in [g.main, ...g.drops]) {
+        if (r.setNumber > max) max = r.setNumber;
+      }
+    }
+    return max + 1;
   }
 
-  /// Un drop sale de la última serie guardada; si aún no hay ninguna, se
-  /// explica en vez de dejar el botón apagado.
-  void _addDropRow(ExerciseRoutineItem item, List<_SetRowData> rows) {
-    final savedRows = rows.where((r) => r.saved && r.setType != 'drop').toList();
-    if (savedRows.isEmpty) {
-      final first = rows.firstWhere((r) => r.setType != 'drop');
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text('Primero guarda la serie ${first.displayNumber}: el drop sale de ella.'),
-        ));
-      return;
-    }
-    final parent = savedRows.last;
-    // El drop sigue al último drop de esa serie, o a la serie misma.
-    final previous = rows.lastWhere((r) => r == parent || r.parentSetNumber == parent.displayNumber);
-    final previousReps = int.tryParse(previous.repsCtrl.text);
-    final previousWeight = double.tryParse(previous.weightCtrl.text.replaceAll(',', '.'));
-    final nextNumber = rows.last.displayNumber + 1;
+  /// Una serie extra igual a la última.
+  void _addSet(ExerciseRoutineItem item) {
+    final groups = _itemRows[item.id] ??= [];
+    final last = groups.isEmpty ? null : groups.last.main;
     setState(() {
-      rows.add(_SetRowData(
-        displayNumber: nextNumber,
-        setType: 'drop',
-        parentSetNumber: parent.displayNumber,
-        // Sugerencia: más reps con ~25 % menos peso; se corrige al hacerlo.
-        repsCtrl: TextEditingController(text: previousReps == null ? '' : '${previousReps + 3}'),
-        weightCtrl: TextEditingController(
-          text: previousWeight == null ? '' : (previousWeight * 0.75).toStringAsFixed(1).replaceAll('.0', ''),
+      groups.add(_SetGroupRow(
+        _SetRow(
+          setNumber: _nextSetNumber(groups),
+          reps: last?.repsCtrl.text ?? '',
+          weight: last?.weightCtrl.text ?? '',
         ),
+        setType: groups.isEmpty ? 'normal' : groups.last.setType,
       ));
     });
   }
 
-  void _saveRow(
-    BuildContext context,
-    ExerciseState state,
-    ExerciseRoutineItem item,
-    _SetRowData row,
-    List<_SetRowData> allRows,
-  ) {
-    final reps = int.tryParse(row.repsCtrl.text);
-    if (reps == null) return;
-    final weightKg = double.tryParse(row.weightCtrl.text);
+  /// Una bajada en la serie: 3 reps más y ~25 % menos peso que la fila
+  /// anterior, como sugerencia que se corrige al hacerla.
+  void _addDrop(List<_SetGroupRow> groups, _SetGroupRow group) {
+    final prev = group.drops.isEmpty ? group.main : group.drops.last;
+    final reps = int.tryParse(prev.repsCtrl.text.trim());
+    final weight = _parseWeight(prev.weightCtrl.text);
+    final step = context.read<ExerciseWeightUnitCubit>().state == 'kg' ? 2.5 : 5.0;
+    setState(() {
+      group.drops.add(_SetRow(
+        setNumber: _nextSetNumber(groups),
+        reps: reps == null ? '' : '${reps + 3}',
+        weight: weight == null ? '' : formatWeight((weight * 0.75 / step).round() * step),
+      ));
+    });
+  }
 
-    int? dropOfSetId;
-    if (row.setType == 'drop') {
-      dropOfSetId = _parentSavedId(state, item, row, allRows);
-      if (dropOfSetId == null) return;
-    }
-
-    context.read<ExerciseBloc>().add(ExerciseSetLogged(
+  /// Guarda la serie y sus bajadas con un solo toque. Si la serie ya estaba
+  /// guardada, guarda las bajadas que se le agregaron después.
+  void _saveGroup(ExerciseRoutineItem item, _SetGroupRow group) {
+    final bloc = context.read<ExerciseBloc>();
+    final drops = group.drops.where((d) => !d.saved).toList();
+    if (!group.main.saved) {
+      final reps = int.tryParse(group.main.repsCtrl.text.trim());
+      if (reps == null) return;
+      bloc.add(ExerciseSetLogged(
+        sessionId: widget.sessionId,
+        exerciseName: item.exerciseName,
+        setNumber: group.main.setNumber,
+        reps: reps,
+        weightKg: _parseWeight(group.main.weightCtrl.text),
+        setType: group.setType,
+        drops: [
+          for (final d in drops)
+            (setNumber: d.setNumber, reps: int.parse(d.repsCtrl.text.trim()), weightKg: _parseWeight(d.weightCtrl.text)),
+        ],
+      ));
+    } else {
+      for (final d in drops) {
+        bloc.add(ExerciseSetLogged(
           sessionId: widget.sessionId,
           exerciseName: item.exerciseName,
-          setNumber: row.displayNumber,
-          reps: reps,
-          weightKg: weightKg,
-          setType: row.setType,
-          dropOfSetId: dropOfSetId,
+          setNumber: d.setNumber,
+          reps: int.parse(d.repsCtrl.text.trim()),
+          weightKg: _parseWeight(d.weightCtrl.text),
+          setType: 'drop',
+          dropOfSetId: group.main.savedId,
         ));
-  }
-
-  int? _parentSavedId(
-    ExerciseState state,
-    ExerciseRoutineItem item,
-    _SetRowData row,
-    List<_SetRowData> allRows,
-  ) {
-    final parentNum = row.parentSetNumber;
-    if (parentNum == null) return null;
-
-    final parentRow = allRows.cast<_SetRowData?>().firstWhere(
-          (r) => r?.displayNumber == parentNum,
-          orElse: () => null,
-        );
-    if (parentRow?.savedSetLogId != null) return parentRow!.savedSetLogId;
-
-    final saved = state.sessionSets.cast<ExerciseSetLog?>().firstWhere(
-          (s) =>
-              s?.exerciseName == item.exerciseName && s?.setNumber == parentNum,
-          orElse: () => null,
-        );
-    return saved?.id;
+      }
+    }
   }
 
   void _markItemCompleted(BuildContext context, ExerciseRoutineItem item) {
@@ -417,97 +382,130 @@ class _ExerciseSessionPageState extends State<ExerciseSessionPage> {
     setState(() => _expandedItemId = null);
   }
 
-  // ── Fila de tabla ──────────────────────────────────────────────────────────
+  // ── Serie con sus bajadas ──────────────────────────────────────────────────
 
-  TableRow _buildSetRow(
+  Widget _buildGroup(
     BuildContext context,
-    ExerciseState state,
     ExerciseRoutineItem item,
-    _SetRowData row,
-    List<_SetRowData> allRows,
+    List<_SetGroupRow> groups,
+    int index,
+    String unit,
   ) {
     final theme = Theme.of(context);
-    final isReadonly = row.saved;
-    final repsOk = int.tryParse(row.repsCtrl.text) != null;
-    final canSave = !row.saved &&
-        repsOk &&
-        (row.setType != 'drop' ||
-            _parentSavedId(state, item, row, allRows) != null);
+    final cs = theme.colorScheme;
+    final group = groups[index];
+    final done = group.done;
+    final canSave = !done &&
+        (group.main.saved || int.tryParse(group.main.repsCtrl.text.trim()) != null) &&
+        group.drops.where((d) => !d.saved).every((d) => int.tryParse(d.repsCtrl.text.trim()) != null);
 
-    final typeLabel = switch (row.setType) {
-      'pyramid' => 'Pirámide',
-      'drop' => 'Drop',
-      _ => 'Normal',
-    };
-
-    return TableRow(children: [
-      // # de serie
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text(
-          '${row.displayNumber}',
-          textAlign: TextAlign.center,
-          style: row.setType == 'drop'
-              ? theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.secondary)
-              : null,
-        ),
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(8, 8, 4, 4),
+      decoration: BoxDecoration(
+        color: done ? context.kc.gymWash : null,
+        border: done ? null : Border.all(color: cs.outlineVariant),
+        borderRadius: BorderRadius.circular(14),
       ),
-
-      // Tipo
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text(typeLabel, style: theme.textTheme.bodySmall),
-      ),
-
-      // Reps
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        child: TextField(
-          controller: row.repsCtrl,
-          keyboardType: TextInputType.number,
-          readOnly: isReadonly,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: group.main.saved ? context.kc.success : cs.surfaceContainerHighest,
+                child: Text(
+                  '${index + 1}',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: group.main.saved ? cs.onPrimary : cs.onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: _numberField(group.main.repsCtrl, readOnly: group.main.saved, label: 'Reps de la serie ${index + 1}')),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _numberField(group.main.weightCtrl,
+                    readOnly: group.main.saved, decimal: true, label: 'Peso de la serie ${index + 1} en $unit'),
+              ),
+              const SizedBox(width: 4),
+              SizedBox(
+                width: 48,
+                height: 48,
+                child: done
+                    ? Icon(Icons.check_circle, color: context.kc.success, size: 28)
+                    : IconButton(
+                        tooltip: group.main.saved ? 'Guardar bajadas' : 'Marcar serie ${index + 1} como hecha',
+                        onPressed: canSave ? () => _saveGroup(item, group) : null,
+                        icon: const Icon(Icons.check_circle_outline, size: 28),
+                        color: cs.primary,
+                      ),
+              ),
+            ],
           ),
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-          ),
-          onChanged: (_) => setState(() {}),
-        ),
-      ),
-
-      // Peso
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        child: TextField(
-          controller: row.weightCtrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          readOnly: isReadonly,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurface,
-          ),
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-          ),
-          onChanged: (_) => setState(() {}),
-        ),
-      ),
-
-      // Guardar / check
-      isReadonly
-          ? Center(
-              child: Icon(Icons.check_circle, color: context.kc.success, size: 20),
-            )
-          : TextButton(
-              onPressed: canSave
-                  ? () => _saveRow(context, state, item, row, allRows)
-                  : null,
-              child: const Text('Guardar'),
+          for (final drop in group.drops)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, left: 16),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 20,
+                    child: Icon(IconsaxPlusLinear.arrow_down_2, size: 16, color: context.kc.warning),
+                  ),
+                  Expanded(child: _numberField(drop.repsCtrl, readOnly: drop.saved, label: 'Reps de la bajada')),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _numberField(drop.weightCtrl, readOnly: drop.saved, decimal: true, label: 'Peso de la bajada en $unit'),
+                  ),
+                  SizedBox(
+                    width: 52,
+                    child: drop.saved || done
+                        ? null
+                        : IconButton(
+                            tooltip: 'Quitar bajada',
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(Icons.close, size: 18, color: cs.onSurfaceVariant),
+                            onPressed: () {
+                              setState(() => group.drops.remove(drop));
+                              WidgetsBinding.instance.addPostFrameCallback((_) => drop.dispose());
+                            },
+                          ),
+                  ),
+                ],
+              ),
             ),
-    ]);
+          Padding(
+            padding: const EdgeInsets.only(left: 28),
+            child: TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: context.kc.warning, visualDensity: VisualDensity.compact),
+              onPressed: () => _addDrop(groups, group),
+              icon: const Icon(IconsaxPlusLinear.arrow_down_2, size: 16),
+              label: const Text('Bajada'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _numberField(TextEditingController c, {required bool readOnly, required String label, bool decimal = false}) {
+    final theme = Theme.of(context);
+    return Semantics(
+      label: label,
+      child: TextField(
+        controller: c,
+        readOnly: readOnly,
+        keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+        style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface),
+        decoration: const InputDecoration(
+          isDense: true,
+          contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+    );
   }
 
   // ── Panel expandido ────────────────────────────────────────────────────────
@@ -517,150 +515,146 @@ class _ExerciseSessionPageState extends State<ExerciseSessionPage> {
     ExerciseState state,
     ExerciseRoutineItem item,
   ) {
-    final rows = _itemRows[item.id] ?? [];
-    final historical = state.sessionHistorical[item.exerciseName] ?? [];
+    final groups = _itemRows[item.id] ?? [];
+    final historical = [...state.sessionHistorical[item.exerciseName] ?? <ExerciseSetLog>[]]
+      ..sort((a, b) => a.setNumber.compareTo(b.setNumber));
     final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Cómo se hace: el video o la imagen que puso el usuario ──
-          if (item.referenceUrl != null || item.mediaId != null) ...[
-            const SizedBox(height: 4),
-            ExerciseReference(url: item.referenceUrl, mediaId: item.mediaId),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      child: BlocBuilder<ExerciseWeightUnitCubit, String>(
+        builder: (ctx, unit) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // ── Cómo se hace: el video o la imagen que puso el usuario ──
+            if (item.referenceUrl != null || item.mediaId != null) ...[
+              const SizedBox(height: 4),
+              ExerciseReference(url: item.referenceUrl, mediaId: item.mediaId),
+              const SizedBox(height: 8),
+            ],
+            // ── Última sesión: cada serie con sus bajadas debajo ──
+            const Divider(),
+            if (historical.isNotEmpty) ...[
+              Text('Última sesión', style: theme.textTheme.labelLarge),
+              const SizedBox(height: 4),
+              ..._historyLines(historical, unit, theme),
+            ] else
+              Text(
+                'Primera vez con este ejercicio',
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
             const SizedBox(height: 8),
-          ],
-          // ── Referencia histórica ──────────────────────────────────────
-          BlocBuilder<ExerciseWeightUnitCubit, String>(
-            builder: (ctx, unit) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            if (groups.isEmpty)
+              Text('Sin series configuradas', style: theme.textTheme.bodySmall)
+            else ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 4, 0),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 36, child: _ColumnLabel('Serie')),
+                    const Expanded(child: _ColumnLabel('Reps')),
+                    const SizedBox(width: 8),
+                    Expanded(child: _ColumnLabel('Peso $unit')),
+                    const SizedBox(width: 52, child: _ColumnLabel('Hecho')),
+                  ],
+                ),
+              ),
+              for (var i = 0; i < groups.length; i++) _buildGroup(context, item, groups, i, unit),
+            ],
+
+            // ── Botones de acción ─────────────────────────────────────────
+            const SizedBox(height: 12),
+            Row(
               children: [
-                if (historical.isNotEmpty) ...[
-                  const Divider(),
-                  Text('Última sesión', style: theme.textTheme.labelLarge),
-                  const SizedBox(height: 4),
-                  ...historical.map(
-                    (s) => Text(
-                      '  Serie ${s.setNumber}: ${s.reps} reps'
-                      '${s.weightKg != null ? ' @ ${s.weightKg}$unit' : ''}',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                ] else ...[
-                  const Divider(),
-                  Text(
-                    'Primera vez con este ejercicio',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-                // ── Tabla de series ──────────────────────────────────────────
-                const SizedBox(height: 8),
-                if (rows.isEmpty)
-                  Text('Sin series configuradas',
-                      style: theme.textTheme.bodySmall)
-                else
-                  Table(
-                    columnWidths: const {
-                      0: FixedColumnWidth(28),
-                      1: FixedColumnWidth(90),
-                      2: FlexColumnWidth(),
-                      3: FlexColumnWidth(),
-                      4: FixedColumnWidth(72),
-                    },
-                    children: [
-                      TableRow(
-                        decoration: BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(
-                                color: theme.colorScheme.outlineVariant),
-                          ),
-                        ),
-                        children: [
-                          const _TableHeader('#'),
-                          const _TableHeader('Tipo'),
-                          const _TableHeader('Reps'),
-                          _TableHeader('Peso $unit'),
-                          const _TableHeader(''),
-                        ],
-                      ),
-                      ...rows.map(
-                          (row) => _buildSetRow(context, state, item, row, rows)),
-                    ],
-                  ),
+                OutlinedButton.icon(
+                  onPressed: () => _addSet(item),
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('Serie extra'),
+                ),
+                const Spacer(),
+                ElevatedButton.icon(
+                  onPressed: () => _markItemCompleted(context, item),
+                  icon: const Icon(Icons.flag, size: 16),
+                  label: const Text('Listo'),
+                ),
               ],
             ),
-          ),
-
-          // ── Botones de acción ─────────────────────────────────────────
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => _addRow(item, 'normal'),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('+ Serie'),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: rows.any((r) => r.setType != 'drop')
-                    ? () => _addDropRow(item, rows)
-                    : null,
-                icon: const Icon(Icons.arrow_downward, size: 16),
-                label: const Text('+ Drop'),
-              ),
-              const Spacer(),
-              ElevatedButton.icon(
-                onPressed: () => _markItemCompleted(context, item),
-                icon: const Icon(Icons.flag, size: 16),
-                label: const Text('Listo'),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+
+  /// "Serie 1: 10 × 60 kg" y, debajo, "↓ 12 × 45 kg" por cada bajada.
+  List<Widget> _historyLines(List<ExerciseSetLog> sets, String unit, ThemeData theme) {
+    String one(ExerciseSetLog s) => '${s.reps} reps${s.weightKg != null ? ' × ${formatWeight(s.weightKg)} $unit' : ''}';
+    final mains = sets.where((s) => s.dropOfSetId == null && s.setType != 'drop').toList();
+    final lines = <Widget>[];
+    for (var i = 0; i < mains.length; i++) {
+      lines.add(Text('Serie ${i + 1}: ${one(mains[i])}', style: theme.textTheme.bodySmall));
+      for (final d in sets.where((s) => s.dropOfSetId == mains[i].id)) {
+        lines.add(Padding(
+          padding: const EdgeInsets.only(left: 16),
+          child: Text('↓ ${one(d)}', style: theme.textTheme.bodySmall?.copyWith(color: context.kc.warning)),
+        ));
+      }
+    }
+    return lines;
+  }
 }
 
-// ── Modelo local de fila ────────────────────────────────────────────────────
+double? _parseWeight(String text) => double.tryParse(text.trim().replaceAll(',', '.'));
 
-class _SetRowData {
-  final int displayNumber;
-  String setType;
-  int? parentSetNumber;
+// ── Modelo local de filas ───────────────────────────────────────────────────
+
+/// Una fila de la sesión: una serie o una bajada.
+class _SetRow {
+  _SetRow({required this.setNumber, String reps = '', String weight = '', this.savedId})
+      : repsCtrl = TextEditingController(text: reps),
+        weightCtrl = TextEditingController(text: weight);
+
+  /// El número con que se guarda; las bajadas también llevan uno.
+  final int setNumber;
   final TextEditingController repsCtrl;
   final TextEditingController weightCtrl;
-  bool saved;
-  int? savedSetLogId;
+  int? savedId;
 
-  _SetRowData({
-    required this.displayNumber,
-    required this.setType,
-    this.parentSetNumber,
-    required this.repsCtrl,
-    required this.weightCtrl,
-    this.saved = false,
-    this.savedSetLogId,
-  });
+  bool get saved => savedId != null;
+
+  void dispose() {
+    repsCtrl.dispose();
+    weightCtrl.dispose();
+  }
+}
+
+/// Una serie con las bajadas que salen de ella.
+class _SetGroupRow {
+  _SetGroupRow(this.main, {required this.setType});
+
+  final _SetRow main;
+  final String setType;
+  final List<_SetRow> drops = [];
+
+  bool get done => main.saved && drops.every((d) => d.saved);
+
+  void dispose() {
+    main.dispose();
+    for (final d in drops) {
+      d.dispose();
+    }
+  }
 }
 
 // ── Widgets auxiliares ──────────────────────────────────────────────────────
 
-class _TableHeader extends StatelessWidget {
+class _ColumnLabel extends StatelessWidget {
   final String text;
-  const _TableHeader(this.text);
+  const _ColumnLabel(this.text);
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Text(
-          text,
-          style: Theme.of(context).textTheme.labelSmall,
-          textAlign: TextAlign.center,
-        ),
+  Widget build(BuildContext context) => Text(
+        text,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        textAlign: TextAlign.center,
       );
 }

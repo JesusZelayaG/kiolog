@@ -470,6 +470,12 @@ void main() {
           .getLastSessionSetsForExercise('Sentadilla');
       expect(sets.length, 2);
       expect(sets.every((s) => s.sessionId == session2), true);
+
+      // Durante la sesión 2, la última es la anterior.
+      final before = await db.exerciseDao
+          .getLastSessionSetsForExercise('Sentadilla', excludeSessionId: session2);
+      expect(before, isNotEmpty);
+      expect(before.every((s) => s.sessionId != session2), true);
     });
 
     test('getLastSessionSetsForExercise retorna vacío si no hay historial', () async {

@@ -59,7 +59,7 @@ void main() {
       );
     });
 
-    test('drops en la última serie, como los escribe el entrenador', () {
+    test('las bajadas dicen de qué serie salen', () {
       expect(
         setPlanSummary([
           const PlannedSet(reps: 10),
@@ -67,8 +67,57 @@ void main() {
           const PlannedSet(reps: 12, isDrop: true),
           const PlannedSet(reps: 15, isDrop: true),
         ], 'kg'),
-        '2 × 10 + drop 12 → 15',
+        '2 × 10 · bajadas en la 2: 12 reps → 15 reps',
+      );
+      expect(
+        setPlanSummary([
+          const PlannedSet(reps: 10, weight: 60),
+          const PlannedSet(reps: 12, weight: 45, isDrop: true),
+          const PlannedSet(reps: 10, weight: 60),
+          const PlannedSet(reps: 12, weight: 45, isDrop: true),
+        ], 'kg'),
+        '2 × 10 @ 60 kg · bajada en la 1: 45 · bajada en la 2: 45',
       );
     });
+  });
+
+  group('setPatternLabel', () {
+    test('series iguales sin bajadas no llevan etiqueta', () {
+      expect(setPatternLabel([s10, s10, s10]), isNull);
+    });
+
+    test('el peso que sube es pirámide y el que baja, invertida', () {
+      const up = [PlannedSet(reps: 12, weight: 20), PlannedSet(reps: 10, weight: 22.5), PlannedSet(reps: 8, weight: 25)];
+      expect(setPatternLabel(up), 'Pirámide');
+      expect(setPatternLabel(up.reversed.toList()), 'Pirámide invertida');
+    });
+
+    test('sin orden en el peso son series distintas', () {
+      expect(
+        setPatternLabel(const [PlannedSet(reps: 10, weight: 20), PlannedSet(reps: 10, weight: 25), PlannedSet(reps: 10, weight: 22.5)]),
+        'Series distintas',
+      );
+      expect(setPatternLabel(const [PlannedSet(reps: 12), PlannedSet(reps: 10)]), 'Series distintas');
+    });
+
+    test('las bajadas se suman a la etiqueta', () {
+      expect(setPatternLabel([s10, s10, const PlannedSet(reps: 12, isDrop: true)]), 'Con drop');
+      expect(
+        setPatternLabel(const [PlannedSet(reps: 12, weight: 20), PlannedSet(reps: 8, weight: 25), PlannedSet(reps: 12, weight: 15, isDrop: true)]),
+        'Pirámide + drop',
+      );
+    });
+  });
+
+  test('groupSets deja cada bajada con su serie', () {
+    final groups = groupSets([
+      const PlannedSet(reps: 5, isDrop: true),
+      s10,
+      const PlannedSet(reps: 12, isDrop: true),
+      s10,
+    ]);
+    expect(groups.length, 2);
+    expect(groups[0].drops, [const PlannedSet(reps: 12, isDrop: true)]);
+    expect(groups[1].drops, isEmpty);
   });
 }

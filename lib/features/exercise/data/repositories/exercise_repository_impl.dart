@@ -228,7 +228,7 @@ class ExerciseRepositoryImpl implements ExerciseRepository {
   }
 
   @override
-  Future<void> logSet({
+  Future<int> logSet({
     required int sessionId,
     required String exerciseName,
     required int setNumber,
@@ -253,8 +253,8 @@ class ExerciseRepositoryImpl implements ExerciseRepository {
 
   @override
   Future<List<ExerciseSetLog>> getLastSessionSetsForExercise(
-          String exerciseName) =>
-      _dao.getLastSessionSetsForExercise(exerciseName);
+          String exerciseName, {int? excludeSessionId}) =>
+      _dao.getLastSessionSetsForExercise(exerciseName, excludeSessionId: excludeSessionId);
 
   @override
   Future<int> logCardio({

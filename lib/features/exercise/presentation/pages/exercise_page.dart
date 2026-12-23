@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:kiolog/core/theme/motion.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
@@ -377,49 +378,58 @@ class _ExerciseViewState extends State<_ExerciseView> {
             ),
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    color: hc.gymChip, borderRadius: BorderRadius.circular(18)),
-                child: KiologGlyph(KiologGlyphKind.dumbbell,
-                    size: 30, color: hc.gymInk),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          // Al elegir otro día, su contenido entra desde ese lado.
+          SegmentSwitcher(
+            index: state.routines.indexOf(selected),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Text(selected.routineName,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                            color: Colors.white, fontWeight: FontWeight.w800)),
-                    Text(
-                      doneIds.contains(selected.id)
-                          ? 'Ya la hiciste esta semana · ${items.length} ejercicios'
-                          : '${items.length} ejercicios',
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(color: hc.gymSub, fontSize: 13),
+                    Container(
+                      width: 52,
+                      height: 52,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                          color: hc.gymChip, borderRadius: BorderRadius.circular(18)),
+                      child: KiologGlyph(KiologGlyphKind.dumbbell,
+                          size: 30, color: hc.gymInk),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(selected.routineName,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                  color: Colors.white, fontWeight: FontWeight.w800)),
+                          Text(
+                            doneIds.contains(selected.id)
+                                ? 'Ya la hiciste esta semana · ${items.length} ejercicios'
+                                : '${items.length} ejercicios',
+                            style: theme.textTheme.bodyMedium
+                                ?.copyWith(color: hc.gymSub, fontSize: 13),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          if (items.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              items.take(4).map((i) => i.exerciseName).join(' · ') +
-                  (items.length > 4 ? ' …' : ''),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(color: hc.gymSub),
+                if (items.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    items.take(4).map((i) => i.exerciseName).join(' · ') +
+                        (items.length > 4 ? ' …' : ''),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(color: hc.gymSub),
+                  ),
+                ],
+              ],
             ),
-          ],
+          ),
           const SizedBox(height: 16),
           _StartButton(
             label: 'Iniciar ${selected.routineName}',
@@ -689,9 +699,9 @@ class _ExerciseViewState extends State<_ExerciseView> {
     final weightUnit = context.read<ExerciseWeightUnitCubit>().state;
     final nameCtrl = TextEditingController(text: item?.exerciseName ?? '');
     final notesCtrl = TextEditingController(text: item?.notes ?? '');
-    // Las series por separado (pirámide y drops) se leen antes de abrir.
+    // Las series por separado (distintas o con bajadas) se leen antes de abrir.
     final plan = item == null
-        ? SetPlanDraft(sets: '', reps: '')
+        ? SetPlanDraft(count: 1, reps: '')
         : SetPlanDraft.fromItem(item, state.planSetDefs[item.id] ?? const []);
     final reference =
         ReferenceDraft(link: item?.referenceUrl, mediaId: item?.mediaId);
@@ -1513,13 +1523,9 @@ class _RoutineTile extends StatelessWidget {
                                                   ?.copyWith(
                                                       fontWeight:
                                                           FontWeight.w700)),
-                                          if (item.setType != 'normal')
+                                          if (setPatternLabel(itemSets(item, setDefs[item.id])) case final pattern?)
                                             Text(
-                                              switch (item.setType) {
-                                                'pyramid' => 'PIRÁMIDE',
-                                                'drop' => 'CON DROP',
-                                                _ => 'PIRÁMIDE + DROP',
-                                              },
+                                              pattern.toUpperCase(),
                                               style: theme.textTheme.labelSmall
                                                   ?.copyWith(
                                                 fontSize: 10,
@@ -1528,11 +1534,7 @@ class _RoutineTile extends StatelessWidget {
                                             ),
                                           Text(
                                             setPlanSummary(
-                                              (setDefs[item.id] ?? const [])
-                                                      .isEmpty
-                                                  ? uniformSets(item)
-                                                  : fromSetDefs(
-                                                      setDefs[item.id]!),
+                                              itemSets(item, setDefs[item.id]),
                                               unit,
                                               repsLabel: item.repsLabel,
                                             ),

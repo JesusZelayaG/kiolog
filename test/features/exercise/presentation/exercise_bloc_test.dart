@@ -32,6 +32,7 @@ void main() {
         when(() => repository.getDailyLog(any())).thenAnswer((_) async => null);
         when(() => repository.getRoutinesForPlan(any())).thenAnswer((_) async => [routine]);
         when(() => repository.getRoutineItemsOrdered(any())).thenAnswer((_) async => items);
+        when(() => repository.getRoutineSetDefs(any())).thenAnswer((_) async => []);
         when(() => repository.getSessionsForDate(any())).thenAnswer((_) async => []);
         when(() => repository.getExerciseConfig()).thenAnswer((_) async => null);
         when(() => repository.getCardioLogsForWeek(any())).thenAnswer((_) async => []);
@@ -50,6 +51,7 @@ void main() {
           activePlan: plan,
           routines: const [routine],
           routineItemsByRoutine: {1: items},
+          planSetDefs: const {1: []},
         ),
       ],
     );
@@ -207,7 +209,7 @@ void main() {
         );
         when(() => repository.getRoutineSetDefs(1))
             .thenAnswer((_) async => [setDef]);
-        when(() => repository.getLastSessionSetsForExercise('Press banca'))
+        when(() => repository.getLastSessionSetsForExercise('Press banca', excludeSessionId: 5))
             .thenAnswer((_) async => [histSet]);
         when(() => repository.getSessionSets(5)).thenAnswer((_) async => []);
 
@@ -253,7 +255,7 @@ void main() {
               reps: any(named: 'reps'),
               weightKg: any(named: 'weightKg'),
               setType: any(named: 'setType'),
-            )).thenAnswer((_) async {});
+            )).thenAnswer((_) async => 1);
         when(() => repository.endSession(any())).thenAnswer((_) async {});
         when(() => repository.getSessionsForDate(any())).thenAnswer((_) async => []);
         when(() => repository.getIndependentSessionsForWeek(any()))
@@ -368,6 +370,62 @@ void main() {
           [compliance],
         ),
       ],
+    );
+
+    blocTest<ExerciseBloc, ExerciseState>(
+      'ExerciseSetLogged guarda la serie y cuelga de ella sus bajadas',
+      build: () {
+        var nextId = 10;
+        when(() => repository.logSet(
+              sessionId: any(named: 'sessionId'),
+              exerciseName: any(named: 'exerciseName'),
+              setNumber: any(named: 'setNumber'),
+              reps: any(named: 'reps'),
+              weightKg: any(named: 'weightKg'),
+              setType: any(named: 'setType'),
+              dropOfSetId: any(named: 'dropOfSetId'),
+            )).thenAnswer((_) async => nextId++);
+        when(() => repository.getSessionSets(any())).thenAnswer((_) async => []);
+        return ExerciseBloc(repository);
+      },
+      seed: () => const ExerciseState(status: ExerciseStatus.success),
+      act: (bloc) => bloc.add(const ExerciseSetLogged(
+        sessionId: 1,
+        exerciseName: 'Press banca',
+        setNumber: 3,
+        reps: 10,
+        weightKg: 60,
+        drops: [(setNumber: 4, reps: 12, weightKg: 45), (setNumber: 5, reps: 15, weightKg: 30)],
+      )),
+      verify: (_) {
+        verify(() => repository.logSet(
+              sessionId: 1,
+              exerciseName: 'Press banca',
+              setNumber: 3,
+              reps: 10,
+              weightKg: 60,
+              setType: 'normal',
+              dropOfSetId: null,
+            )).called(1);
+        verify(() => repository.logSet(
+              sessionId: 1,
+              exerciseName: 'Press banca',
+              setNumber: 4,
+              reps: 12,
+              weightKg: 45,
+              setType: 'drop',
+              dropOfSetId: 10,
+            )).called(1);
+        verify(() => repository.logSet(
+              sessionId: 1,
+              exerciseName: 'Press banca',
+              setNumber: 5,
+              reps: 15,
+              weightKg: 30,
+              setType: 'drop',
+              dropOfSetId: 10,
+            )).called(1);
+      },
     );
   });
 }

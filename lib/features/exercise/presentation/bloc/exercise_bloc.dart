@@ -51,7 +51,9 @@ class ExerciseBloc extends Bloc<ExerciseEvent, ExerciseState> {
         for (final r in routines) {
           itemsByRoutine[r.id] = await _repository.getRoutineItemsOrdered(r.id);
           for (final item in itemsByRoutine[r.id]!) {
-            if (item.setType != 'normal') setDefs[item.id] = await _repository.getRoutineSetDefs(item.id);
+            // Siempre: hay ejercicios marcados 'normal' con series por
+            // separado, y editarlos sin leerlas las borraría.
+            setDefs[item.id] = await _repository.getRoutineSetDefs(item.id);
           }
         }
       }
@@ -323,7 +325,7 @@ class ExerciseBloc extends Bloc<ExerciseEvent, ExerciseState> {
       ExerciseSetLogged event, Emitter<ExerciseState> emit) async {
     if (state.status != ExerciseStatus.success) return;
     try {
-      await _repository.logSet(
+      final setId = await _repository.logSet(
         sessionId: event.sessionId,
         exerciseName: event.exerciseName,
         setNumber: event.setNumber,
@@ -332,6 +334,17 @@ class ExerciseBloc extends Bloc<ExerciseEvent, ExerciseState> {
         setType: event.setType,
         dropOfSetId: event.dropOfSetId,
       );
+      for (final drop in event.drops) {
+        await _repository.logSet(
+          sessionId: event.sessionId,
+          exerciseName: event.exerciseName,
+          setNumber: drop.setNumber,
+          reps: drop.reps,
+          weightKg: drop.weightKg,
+          setType: 'drop',
+          dropOfSetId: setId,
+        );
+      }
       final sets = await _repository.getSessionSets(event.sessionId);
       emit(state.copyWith(sessionSets: sets));
     } catch (e) {
@@ -465,7 +478,7 @@ class ExerciseBloc extends Bloc<ExerciseEvent, ExerciseState> {
       final futures = await Future.wait(
         items.map((item) => Future.wait([
           _repository.getRoutineSetDefs(item.id),
-          _repository.getLastSessionSetsForExercise(item.exerciseName),
+          _repository.getLastSessionSetsForExercise(item.exerciseName, excludeSessionId: event.sessionId),
         ])),
       );
       for (var i = 0; i < items.length; i++) {

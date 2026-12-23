@@ -305,7 +305,7 @@ class _ExerciseEntryLocal {
 
   final name = TextEditingController();
 
-  /// Series iguales o pirámide, con drops.
+  /// Las series, cada una con sus bajadas.
   final SetPlanDraft plan;
 
   /// Indicaciones del entrenador, copiadas del plan base.

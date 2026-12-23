@@ -83,7 +83,8 @@ abstract class ExerciseRepository {
   );
 
   // ── Set Logs ───────────────────────────────────────────────────────────
-  Future<void> logSet({
+  /// Devuelve el id de la serie guardada, para colgarle bajadas.
+  Future<int> logSet({
     required int sessionId,
     required String exerciseName,
     required int setNumber,
@@ -93,7 +94,7 @@ abstract class ExerciseRepository {
     int? dropOfSetId,
   });
   Future<List<ExerciseSetLog>> getSessionSets(int sessionId);
-  Future<List<ExerciseSetLog>> getLastSessionSetsForExercise(String exerciseName);
+  Future<List<ExerciseSetLog>> getLastSessionSetsForExercise(String exerciseName, {int? excludeSessionId});
 
   // ── Cardio ─────────────────────────────────────────────────────────────
   Future<int> logCardio({

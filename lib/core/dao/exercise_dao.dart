@@ -246,11 +246,16 @@ class ExerciseDao extends DatabaseAccessor<AppDatabase>
             ..orderBy([(t) => OrderingTerm.asc(t.setNumber)]))
           .get();
 
+  /// Las series de la última sesión con este ejercicio, sin contar
+  /// [excludeSessionId] (la sesión en curso, para no compararla consigo misma).
   Future<List<ExerciseSetLog>> getLastSessionSetsForExercise(
-    String exerciseName,
-  ) async {
+    String exerciseName, {
+    int? excludeSessionId,
+  }) async {
     final allSets = await (select(exerciseSetLogs)
-          ..where((t) => t.exerciseName.equals(exerciseName))
+          ..where((t) =>
+              t.exerciseName.equals(exerciseName) &
+              (excludeSessionId == null ? const Constant(true) : t.sessionId.equals(excludeSessionId).not()))
           ..orderBy([(t) => OrderingTerm.desc(t.id)]))
         .get();
     if (allSets.isEmpty) return [];

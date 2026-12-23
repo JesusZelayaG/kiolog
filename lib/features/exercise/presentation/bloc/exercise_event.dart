@@ -173,6 +173,11 @@ class ExerciseSessionResumed extends ExerciseEvent {
 
 // ── Sets ─────────────────────────────────────────────────────────────────────
 
+/// Una bajada que se guarda junto con su serie.
+typedef LoggedDrop = ({int setNumber, int reps, double? weightKg});
+
+/// Una serie hecha y, si las tiene, sus bajadas: se guardan juntas, cada
+/// bajada colgada de la serie.
 class ExerciseSetLogged extends ExerciseEvent {
   final int sessionId;
   final String exerciseName;
@@ -181,6 +186,7 @@ class ExerciseSetLogged extends ExerciseEvent {
   final double? weightKg;
   final String setType;
   final int? dropOfSetId;
+  final List<LoggedDrop> drops;
 
   const ExerciseSetLogged({
     required this.sessionId,
@@ -190,11 +196,12 @@ class ExerciseSetLogged extends ExerciseEvent {
     this.weightKg,
     this.setType = 'normal',
     this.dropOfSetId,
+    this.drops = const [],
   });
 
   @override
   List<Object?> get props =>
-      [sessionId, exerciseName, setNumber, reps, weightKg, setType, dropOfSetId];
+      [sessionId, exerciseName, setNumber, reps, weightKg, setType, dropOfSetId, drops];
 }
 
 // ── Cardio ───────────────────────────────────────────────────────────────────

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:kiolog/core/theme/motion.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:intl/intl.dart';
@@ -47,8 +48,8 @@ class _ExerciseProgressPageState extends State<ExerciseProgressPage> {
               options: const {_Period.week: 'Semana', _Period.month: 'Mes'},
               onChanged: (p) => setState(() => _period = p),
             ),
-            _summaryCard(context, state),
-            _chartCard(context, state),
+            SegmentSwitcher(index: _period.index, child: _summaryCard(context, state)),
+            SegmentSwitcher(index: _period.index, child: _chartCard(context, state)),
           ];
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
@@ -254,57 +255,60 @@ class _ExerciseProgressPageState extends State<ExerciseProgressPage> {
               child: Text('Todavía no hay semanas registradas.', textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
             )
           else ...[
-            SizedBox(
-              height: 140,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (var i = 0; i < weeks.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: Builder(builder: (context) {
-                        final done = routine ? weeks[i].routineDaysDone : weeks[i].cardioDaysDone;
-                        final share = goal == 0 ? 0.0 : (done / goal).clamp(0.0, 1.0);
-                        final current = _period == _Period.week && i == weeks.length - 1;
-                        final isSelected = selected == i;
-                        final colors = routine ? kc.brandGradient.colors : [kc.waterInk, kc.waterInk];
-                        return Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Text(
-                              '$done',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                fontSize: 11,
-                                color: isSelected ? cs.primary : cs.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            TweenAnimationBuilder<double>(
-                              tween: Tween(begin: 0, end: share),
-                              duration: Duration(milliseconds: 700 + i * 70),
-                              curve: _settle,
-                              builder: (context, v, _) => Container(
-                                height: 6 + 100 * v,
-                                decoration: BoxDecoration(
-                                  gradient: done == 0
-                                      ? null
-                                      : LinearGradient(
-                                          begin: Alignment.bottomCenter,
-                                          end: Alignment.topCenter,
-                                          colors: [for (final c in colors) current ? c.withValues(alpha: 0.55) : c],
-                                        ),
-                                  color: done == 0 ? context.hc.ringTrack : null,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: isSelected ? Border.all(color: cs.onSurface, width: 1.5) : null,
+            SegmentSwitcher(
+              index: _chart.index,
+              child: SizedBox(
+                height: 140,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (var i = 0; i < weeks.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: Builder(builder: (context) {
+                          final done = routine ? weeks[i].routineDaysDone : weeks[i].cardioDaysDone;
+                          final share = goal == 0 ? 0.0 : (done / goal).clamp(0.0, 1.0);
+                          final current = _period == _Period.week && i == weeks.length - 1;
+                          final isSelected = selected == i;
+                          final colors = routine ? kc.brandGradient.colors : [kc.waterInk, kc.waterInk];
+                          return Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Text(
+                                '$done',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontSize: 11,
+                                  color: isSelected ? cs.primary : cs.onSurfaceVariant,
                                 ),
                               ),
-                            ),
-                          ],
-                        );
-                      }),
-                    ),
+                              const SizedBox(height: 4),
+                              TweenAnimationBuilder<double>(
+                                tween: Tween(begin: 0, end: share),
+                                duration: Duration(milliseconds: 700 + i * 70),
+                                curve: _settle,
+                                builder: (context, v, _) => Container(
+                                  height: 6 + 100 * v,
+                                  decoration: BoxDecoration(
+                                    gradient: done == 0
+                                        ? null
+                                        : LinearGradient(
+                                            begin: Alignment.bottomCenter,
+                                            end: Alignment.topCenter,
+                                            colors: [for (final c in colors) current ? c.withValues(alpha: 0.55) : c],
+                                          ),
+                                    color: done == 0 ? context.hc.ringTrack : null,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: isSelected ? Border.all(color: cs.onSurface, width: 1.5) : null,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        }),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
             const SizedBox(height: 8),
