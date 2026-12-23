@@ -1,5 +1,6 @@
 // lib/core/theme/app_theme.dart
 import 'package:flutter/material.dart';
+import 'motion.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Los temas que el usuario elige en Ajustes o al configurar la app.
@@ -493,6 +494,9 @@ class AppTheme {
       extensions: [p.colors, p.home],
       textTheme: _textTheme(cs),
       scaffoldBackgroundColor: cs.surface,
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: KiologPageTransitionsBuilder(),
+      }),
       appBarTheme: AppBarTheme(
         backgroundColor: cs.surface,
         foregroundColor: on,

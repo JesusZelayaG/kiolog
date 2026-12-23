@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:kiolog/core/theme/motion.dart';
 import 'package:flutter/services.dart';
 import 'package:kiolog/core/theme/app_theme.dart';
 
@@ -140,6 +141,10 @@ class GradientSegmented<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final keys = options.keys.toList();
+    final selected = keys.indexOf(value).clamp(0, keys.length - 1);
+    final still = reduceMotion(context);
+    final duration = still ? Duration.zero : const Duration(milliseconds: 380);
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: ShapeDecoration(
@@ -147,31 +152,49 @@ class GradientSegmented<T> extends StatelessWidget {
         shape: const StadiumBorder(),
         shadows: small ? null : [context.kc.shadow],
       ),
-      child: Row(
+      child: Stack(
         children: [
-          for (final entry in options.entries)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(entry.key),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeOutCubic,
-                  padding: EdgeInsets.symmetric(vertical: small ? 9 : 12),
-                  decoration: ShapeDecoration(
-                    gradient: entry.key == value ? context.kc.brandGradient : null,
-                    shape: const StadiumBorder(),
-                  ),
-                  child: Text(
-                    entry.value,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: entry.key == value ? Colors.white : cs.onSurfaceVariant,
-                    ),
-                  ),
+          // La píldora de color se desliza hasta el segmento elegido.
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: duration,
+              curve: kSpringCurve,
+              alignment: Alignment(keys.length == 1 ? 0 : -1 + 2 * selected / (keys.length - 1), 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / keys.length,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(gradient: context.kc.brandGradient, shape: const StadiumBorder()),
                 ),
               ),
             ),
+          ),
+          Row(
+            children: [
+              for (var i = 0; i < keys.length; i++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: i == selected,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onChanged(keys[i]),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: small ? 9 : 12),
+                        child: AnimatedDefaultTextStyle(
+                          duration: still ? Duration.zero : const Duration(milliseconds: 220),
+                          style: (theme.textTheme.labelLarge ?? const TextStyle()).copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: i == selected ? Colors.white : cs.onSurfaceVariant,
+                          ),
+                          child: Text(options[keys[i]]!, textAlign: TextAlign.center),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );

@@ -1,7 +1,5 @@
-import 'dart:math' show min, max;
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
+import 'package:kiolog/shared/widgets/kiolog_charts.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
@@ -261,24 +259,10 @@ class _WeightCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           if (recent.length >= 2) ...[
-            SizedBox(
-              height: 140,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 1100),
-                curve: Curves.easeOutCubic,
-                builder: (context, t, _) => CustomPaint(
-                  size: Size.infinite,
-                  painter: _LineChartPainter(
-                    logs: recent,
-                    gradient: kc.brandGradient,
-                    ink: cs.onSurfaceVariant,
-                    grid: context.hc.ringTrack,
-                    dot: cs.surfaceContainerLowest,
-                    progress: t,
-                  ),
-                ),
-              ),
+            TrendLineChart(
+              points: [for (final l in recent) (date: l.date, value: l.weightKg)],
+              gradient: kc.brandGradient,
+              unit: 'kg',
             ),
             Align(
               alignment: Alignment.centerRight,
@@ -642,118 +626,3 @@ class _MeasurementsCard extends StatelessWidget {
   }
 }
 
-// ── Gráfica de peso ───────────────────────────────────────────────────────
-
-class _LineChartPainter extends CustomPainter {
-  _LineChartPainter({
-    required this.logs,
-    required this.gradient,
-    required this.ink,
-    required this.grid,
-    required this.dot,
-    required this.progress,
-  });
-
-  final List<WeightLog> logs;
-  final LinearGradient gradient;
-  final Color ink;
-  final Color grid;
-  final Color dot;
-
-  /// 0 a 1: cuánto de la línea se ha dibujado.
-  final double progress;
-
-  static const _padLeft = 34.0;
-  static const _padRight = 10.0;
-  static const _padTop = 12.0;
-  static const _padBottom = 22.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (logs.length < 2) return;
-    final chartW = size.width - _padLeft - _padRight;
-    final chartH = size.height - _padTop - _padBottom;
-
-    final weights = logs.map((l) => l.weightKg).toList();
-    var minW = weights.reduce(min);
-    var maxW = weights.reduce(max);
-    if (maxW - minW < 1) {
-      minW -= 0.5;
-      maxW += 0.5;
-    }
-    final range = maxW - minW;
-
-    // Un punto por registro, a la misma distancia: se leen como pasos.
-    Offset at(int i) => Offset(
-          _padLeft + chartW * i / (logs.length - 1),
-          _padTop + (1 - (logs[i].weightKg - minW) / range) * chartH,
-        );
-    final points = [for (var i = 0; i < logs.length; i++) at(i)];
-
-    final gridPaint = Paint()
-      ..color = grid
-      ..strokeWidth = 1;
-    for (var i = 0; i <= 2; i++) {
-      final y = _padTop + chartH * i / 2;
-      canvas.drawLine(Offset(_padLeft, y), Offset(_padLeft + chartW, y), gridPaint);
-    }
-
-    final line = Path()..moveTo(points.first.dx, points.first.dy);
-    for (var i = 1; i < points.length; i++) {
-      final p0 = points[i - 1];
-      final p1 = points[i];
-      final mid = (p0.dx + p1.dx) / 2;
-      line.cubicTo(mid, p0.dy, mid, p1.dy, p1.dx, p1.dy);
-    }
-    final rect = Rect.fromLTWH(_padLeft, _padTop, chartW, chartH);
-
-    canvas.save();
-    canvas.clipRect(Rect.fromLTWH(0, 0, _padLeft + chartW * progress + 6, size.height));
-    final fill = Path.from(line)
-      ..lineTo(points.last.dx, _padTop + chartH)
-      ..lineTo(points.first.dx, _padTop + chartH)
-      ..close();
-    canvas.drawPath(
-      fill,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [gradient.colors.last.withValues(alpha: 0.28), gradient.colors.last.withValues(alpha: 0)],
-        ).createShader(rect),
-    );
-    canvas.drawPath(
-      line,
-      Paint()
-        ..shader = gradient.createShader(rect)
-        ..strokeWidth = 3
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round,
-    );
-    for (var i = 0; i < points.length; i++) {
-      final last = i == points.length - 1;
-      canvas.drawCircle(points[i], last ? 6 : 4, Paint()..color = dot);
-      canvas.drawCircle(points[i], last ? 4 : 2.5, Paint()..color = gradient.colors.last);
-    }
-    canvas.restore();
-
-    _text(canvas, maxW.toStringAsFixed(1), Offset(0, _padTop - 6));
-    _text(canvas, minW.toStringAsFixed(1), Offset(0, _padTop + chartH - 6));
-    _text(canvas, _fmt(logs.first.date), Offset(_padLeft, size.height - 14));
-    _text(canvas, _fmt(logs.last.date), Offset(size.width - _padRight, size.height - 14), right: true);
-  }
-
-  String _fmt(DateTime d) => DateFormat('d MMM', 'es').format(d.toUtc());
-
-  void _text(Canvas canvas, String text, Offset offset, {bool right = false}) {
-    final tp = TextPainter(
-      text: TextSpan(text: text, style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w600)),
-      textDirection: ui.TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, right ? offset - Offset(tp.width, 0) : offset);
-  }
-
-  @override
-  bool shouldRepaint(_LineChartPainter old) =>
-      old.logs != logs || old.progress != progress || old.gradient != gradient || old.ink != ink;
-}

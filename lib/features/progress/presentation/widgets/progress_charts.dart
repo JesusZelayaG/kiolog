@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:kiolog/core/domain/app_module.dart';
 import 'package:kiolog/core/modules/cubit/modules_cubit.dart';
+import 'package:kiolog/core/theme/motion.dart';
 import 'package:kiolog/shared/widgets/vitality_card.dart';
 
 import '../bloc/progress_overview_cubit.dart';
@@ -18,7 +20,6 @@ List<Color> _seriesColors(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark ? _seriesDark : _seriesLight;
 const _chartHeight = 150.0;
 const _labelHeight = 20.0;
-const _barGap = 2.0;
 const _maxBarWidth = 26.0;
 const _barRadius = Radius.circular(8);
 const _dimmedAlpha = 0.45;
@@ -60,6 +61,7 @@ class ProgressCharts extends StatelessWidget {
                   caption: 'Días entrenados, últimas 8 semanas',
                   bars: state.exercise,
                   seriesNames: const ['Rutina', 'Cardio'],
+                  unit: ' días',
                   describe: (bar) =>
                       'Semana del ${bar.label}: ${_number(bar.values[0])} de rutina, '
                       '${_number(bar.values[1])} de cardio',
@@ -73,6 +75,7 @@ class ProgressCharts extends StatelessWidget {
                   bars: state.nutrition,
                   goal: _nutritionGoalPercent,
                   goalLabel: 'Meta 100 %',
+                  unit: ' %',
                   describe: (bar) =>
                       'Semana del ${bar.label}: ${bar.total.toStringAsFixed(0)} %',
                 ),
@@ -87,6 +90,7 @@ class ProgressCharts extends StatelessWidget {
                   goalLabel: state.waterGoalLiters == null
                       ? null
                       : 'Meta ${_number(state.waterGoalLiters!)} L',
+                  unit: ' L',
                   describe: (bar) => '${bar.label}: ${_number(bar.total)} L',
                 ),
               ),
@@ -97,6 +101,7 @@ class ProgressCharts extends StatelessWidget {
                 bars: state.sleep,
                 goal: _sleepGoalHours,
                 goalLabel: 'Meta 8 h',
+                unit: ' h',
                 describe: (bar) => '${bar.label}: ${_number(bar.total)} h',
               ),
             ),
@@ -106,6 +111,7 @@ class ProgressCharts extends StatelessWidget {
                   title: 'Cintura',
                   caption: 'Centímetros por consulta',
                   bars: state.waist,
+                  unit: ' cm',
                   describe: (bar) => '${bar.label}: ${_number(bar.total)} cm',
                 ),
               ),
@@ -138,6 +144,8 @@ class BarChartCard extends StatefulWidget {
     this.seriesNames = const [],
     this.goal,
     this.goalLabel,
+    this.unit = '',
+    this.format,
   });
 
   final String title;
@@ -148,6 +156,12 @@ class BarChartCard extends StatefulWidget {
   final double? goal;
   final String? goalLabel;
 
+  /// Lo que sigue al número en la etiqueta de la barra elegida (' L', ' h').
+  final String unit;
+
+  /// Cómo se escribe el valor de la barra elegida; por defecto, el número y [unit].
+  final String Function(double value)? format;
+
   @override
   State<BarChartCard> createState() => _BarChartCardState();
 }
@@ -155,12 +169,136 @@ class BarChartCard extends StatefulWidget {
 class _BarChartCardState extends State<BarChartCard> {
   int? _selected;
 
-  void _select(Offset position, double width) {
-    final count = widget.bars.length;
-    if (count == 0) return;
-    final index = (position.dx / (width / count)).floor().clamp(0, count - 1);
-    setState(() => _selected = _selected == index ? null : index);
+  void _select(int index) => setState(() => _selected = _selected == index ? null : index);
+
+  BarChartData _data(BuildContext context, double t) {
+    final cs = Theme.of(context).colorScheme;
+    final series = _seriesColors(context);
+    final bars = widget.bars;
+    final selected = _selected;
+    final goal = widget.goal;
+    final peak = bars.map((bar) => bar.total).fold(goal ?? 1.0, math.max);
+    final labelStyle = TextStyle(fontSize: 10, color: cs.onSurfaceVariant, fontWeight: FontWeight.w500);
+    return BarChartData(
+      minY: 0,
+      // Un poco de aire arriba para la etiqueta de la meta y la del valor.
+      maxY: (peak <= 0 ? 1 : peak) * 1.12,
+      alignment: BarChartAlignment.spaceAround,
+      gridData: const FlGridData(show: false),
+      borderData: FlBorderData(
+        show: true,
+        border: Border(bottom: BorderSide(color: cs.surfaceContainerHigh)),
+      ),
+      titlesData: FlTitlesData(
+        leftTitles: const AxisTitles(),
+        rightTitles: const AxisTitles(),
+        topTitles: const AxisTitles(),
+        bottomTitles: AxisTitles(
+          sideTitles: SideTitles(
+            showTitles: true,
+            reservedSize: _labelHeight,
+            getTitlesWidget: (value, meta) {
+              final i = value.toInt();
+              if (i < 0 || i >= bars.length) return const SizedBox.shrink();
+              return SideTitleWidget(
+                meta: meta,
+                space: 6,
+                child: Text(
+                  bars[i].label,
+                  style: labelStyle.copyWith(
+                    color: selected == i ? cs.onSurface : null,
+                    fontWeight: selected == i ? FontWeight.w700 : null,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+      extraLinesData: ExtraLinesData(
+        horizontalLines: [
+          if (goal != null && goal > 0)
+            HorizontalLine(
+              y: goal,
+              color: cs.onSurfaceVariant.withValues(alpha: 0.5),
+              strokeWidth: 1,
+              dashArray: const [4, 4],
+              label: HorizontalLineLabel(
+                show: widget.goalLabel != null,
+                alignment: Alignment.topRight,
+                padding: const EdgeInsets.only(bottom: 2),
+                style: labelStyle,
+                labelResolver: (_) => widget.goalLabel ?? '',
+              ),
+            ),
+        ],
+      ),
+      barTouchData: BarTouchData(
+        handleBuiltInTouches: false,
+        // Toda la columna de la barra responde al toque, no solo la barra.
+        touchExtraThreshold: const EdgeInsets.symmetric(horizontal: 12, vertical: 200),
+        touchCallback: (event, response) {
+          final index = response?.spot?.touchedBarGroupIndex;
+          if (event is FlTapUpEvent && index != null) _select(index);
+        },
+        touchTooltipData: BarTouchTooltipData(
+          getTooltipColor: (_) => cs.inverseSurface,
+          tooltipBorderRadius: BorderRadius.circular(8),
+          tooltipPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          tooltipMargin: 4,
+          fitInsideHorizontally: true,
+          getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
+            widget.format?.call(bars[groupIndex].total) ?? '${_number(bars[groupIndex].total)}${widget.unit}',
+            TextStyle(color: cs.onInverseSurface, fontWeight: FontWeight.w800, fontSize: 12),
+          ),
+        ),
+      ),
+      barGroups: [
+        for (var i = 0; i < bars.length; i++) _group(i, series, t),
+      ],
+    );
   }
+
+  BarChartGroupData _group(int i, List<Color> series, double t) {
+    final selected = _selected;
+    final dimmed = selected != null && selected != i;
+    final values = bars(i);
+    final topIndex = values.lastIndexWhere((v) => v > 0);
+    Gradient fill(Color color) => LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [
+            color.withValues(alpha: dimmed ? 0.15 : 0.7),
+            dimmed ? color.withValues(alpha: _dimmedAlpha) : color,
+          ],
+        );
+    final stacks = <BarChartRodStackItem>[];
+    var bottom = 0.0;
+    for (var s = 0; s < values.length; s++) {
+      final height = values[s] * t;
+      if (height <= 0) continue;
+      final color = series[s % series.length];
+      stacks.add(BarChartRodStackItem(bottom, bottom + height, color, gradient: fill(color)));
+      bottom += height;
+    }
+    final single = stacks.length <= 1;
+    return BarChartGroupData(
+      x: i,
+      showingTooltipIndicators: selected == i && bottom > 0 ? const [0] : const [],
+      barRods: [
+        BarChartRodData(
+          toY: bottom,
+          width: _maxBarWidth,
+          gradient: single && stacks.isNotEmpty ? stacks.first.gradient : null,
+          color: single && stacks.isNotEmpty ? null : Colors.transparent,
+          rodStackItems: single ? const [] : stacks,
+          borderRadius: topIndex < 0 ? BorderRadius.zero : const BorderRadius.vertical(top: _barRadius),
+        ),
+      ],
+    );
+  }
+
+  List<double> bars(int i) => widget.bars[i].values;
 
   @override
   Widget build(BuildContext context) {
@@ -206,29 +344,14 @@ class _BarChartCardState extends State<BarChartCard> {
               widget.title,
               for (final bar in bars) widget.describe(bar),
             ].join('. '),
-            child: LayoutBuilder(
-              builder: (context, constraints) => GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (details) => _select(details.localPosition, constraints.maxWidth),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: 1),
-                  duration: const Duration(milliseconds: 900),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, t, _) => CustomPaint(
-                    size: Size(constraints.maxWidth, _chartHeight + _labelHeight),
-                    painter: _BarChartPainter(
-                      bars: bars,
-                      goal: widget.goal,
-                      goalLabel: widget.goalLabel,
-                      selected: selected,
-                      axis: cs.surfaceContainerHigh,
-                      ink: cs.onSurfaceVariant,
-                      accent: cs.onSurface,
-                      series: _seriesColors(context),
-                      progress: t,
-                    ),
-                  ),
-                ),
+            child: SizedBox(
+              height: _chartHeight + _labelHeight,
+              child: TweenAnimationBuilder<double>(
+                // Las barras crecen al aparecer.
+                tween: Tween(begin: reduceMotion(context) ? 1 : 0, end: 1),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeOutCubic,
+                builder: (context, t, _) => BarChart(_data(context, t), duration: Duration.zero),
               ),
             ),
           ),
@@ -243,122 +366,4 @@ class _BarChartCardState extends State<BarChartCard> {
       ),
     );
   }
-}
-
-class _BarChartPainter extends CustomPainter {
-  _BarChartPainter({
-    required this.bars,
-    required this.goal,
-    required this.goalLabel,
-    required this.selected,
-    required this.axis,
-    required this.ink,
-    required this.accent,
-    required this.series,
-    this.progress = 1,
-  });
-
-  /// 0 a 1: las barras crecen al aparecer.
-  final double progress;
-  final List<ChartBar> bars;
-  final double? goal;
-  final String? goalLabel;
-  final int? selected;
-  final Color axis;
-  final Color ink;
-  final Color accent;
-  final List<Color> series;
-
-  void _text(Canvas canvas, String text, Offset center, Color color, FontWeight weight) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(fontSize: 10, color: color, fontWeight: weight),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    painter.paint(canvas, center - Offset(painter.width / 2, 0));
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (bars.isEmpty) return;
-    const top = 14.0;
-    final plotHeight = _chartHeight - top;
-    final peak = bars.map((bar) => bar.total).fold(goal ?? 1.0, math.max);
-    final scale = plotHeight / (peak <= 0 ? 1 : peak);
-    final slot = size.width / bars.length;
-    final barWidth = math.min(_maxBarWidth, slot * 0.6);
-
-    canvas.drawLine(
-      const Offset(0, _chartHeight),
-      Offset(size.width, _chartHeight),
-      Paint()
-        ..color = axis
-        ..strokeWidth = 1,
-    );
-    final target = goal;
-    if (target != null && target > 0) {
-      final y = _chartHeight - target * scale;
-      final dash = Paint()
-        ..color = ink.withValues(alpha: 0.5)
-        ..strokeWidth = 1;
-      for (var x = 0.0; x < size.width; x += 8) {
-        canvas.drawLine(Offset(x, y), Offset(x + 4, y), dash);
-      }
-      if (goalLabel != null) {
-        final painter = TextPainter(
-          text: TextSpan(text: goalLabel, style: TextStyle(fontSize: 10, color: ink)),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        painter.paint(canvas, Offset(size.width - painter.width, y - painter.height - 1));
-      }
-    }
-
-    for (var i = 0; i < bars.length; i++) {
-      final dimmed = selected != null && selected != i;
-      final left = slot * i + (slot - barWidth) / 2;
-      var bottom = _chartHeight;
-      final values = bars[i].values;
-      final topIndex = values.lastIndexWhere((v) => v > 0);
-      for (var s = 0; s < values.length; s++) {
-        final height = values[s] * scale * progress;
-        if (height <= 0) continue;
-        final rect = Rect.fromLTWH(left, bottom - height, barWidth, height);
-        final color = series[s % series.length];
-        canvas.drawRRect(
-          RRect.fromRectAndCorners(
-            rect,
-            topLeft: s == topIndex ? _barRadius : Radius.zero,
-            topRight: s == topIndex ? _barRadius : Radius.zero,
-          ),
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.bottomCenter,
-              end: Alignment.topCenter,
-              colors: [
-                (dimmed ? color.withValues(alpha: _dimmedAlpha) : color).withValues(alpha: dimmed ? 0.3 : 0.7),
-                dimmed ? color.withValues(alpha: _dimmedAlpha) : color,
-              ],
-            ).createShader(rect),
-        );
-        bottom -= height + _barGap;
-      }
-      _text(
-        canvas,
-        bars[i].label,
-        Offset(slot * i + slot / 2, _chartHeight + 6),
-        selected == i ? accent : ink,
-        selected == i ? FontWeight.w700 : FontWeight.w500,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_BarChartPainter old) =>
-      old.bars != bars ||
-      old.selected != selected ||
-      old.goal != goal ||
-      old.series != series ||
-      old.progress != progress;
 }

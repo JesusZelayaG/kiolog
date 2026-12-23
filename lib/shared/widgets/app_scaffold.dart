@@ -9,6 +9,7 @@ import 'package:kiolog/core/domain/app_module.dart';
 import 'package:kiolog/core/modules/cubit/modules_cubit.dart';
 import 'package:kiolog/core/modules/cubit/modules_state.dart';
 import 'package:kiolog/core/theme/app_theme.dart';
+import 'package:kiolog/core/theme/motion.dart';
 import 'package:kiolog/shared/widgets/kiolog_glyphs.dart';
 
 class AppScaffold extends StatelessWidget {
@@ -109,15 +110,40 @@ class _CustomNavBar extends StatelessWidget {
               height: 68,
               padding: const EdgeInsets.symmetric(horizontal: 6),
               color: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.88),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+              child: Stack(
+                alignment: Alignment.center,
                 children: [
-                  for (final item in items)
-                    _NavTile(
-                      item: item,
-                      selected: selectedIndex == item.index,
-                      onTap: () => onTap(item.index),
+                  // La píldora de color se desliza hasta la pestaña elegida.
+                  Positioned.fill(
+                    child: AnimatedAlign(
+                      duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 420),
+                      curve: kSpringCurve,
+                      alignment: Alignment(-1 + 2 * selectedIndex / (items.length - 1), 0),
+                      child: FractionallySizedBox(
+                        widthFactor: 1 / items.length,
+                        child: Container(
+                          height: 54,
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          decoration: BoxDecoration(
+                            gradient: context.kc.brandGradient,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                        ),
+                      ),
                     ),
+                  ),
+                  Row(
+                    children: [
+                      for (final item in items)
+                        Expanded(
+                          child: _NavTile(
+                            item: item,
+                            selected: selectedIndex == item.index,
+                            onTap: () => onTap(item.index),
+                          ),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -171,17 +197,10 @@ class _NavTile extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 350),
-          curve: const Cubic(.3, 1.3, .5, 1),
-          height: 48,
-          padding: EdgeInsets.symmetric(horizontal: selected ? 16 : 12),
-          decoration: BoxDecoration(
-            gradient: selected ? context.kc.brandGradient : null,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+        child: SizedBox(
+          height: 54,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Stack(
                 clipBehavior: Clip.none,
@@ -195,19 +214,16 @@ class _NavTile extends StatelessWidget {
                     ),
                 ],
               ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOutCubic,
-                child: selected
-                    ? Padding(
-                        padding: const EdgeInsets.only(left: 6),
-                        child: Text(
-                          item.label,
-                          maxLines: 1,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
+              const SizedBox(height: 3),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 250),
+                style: TextStyle(
+                  fontFamily: Theme.of(context).textTheme.labelSmall?.fontFamily,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ),
+                child: Text(item.label, maxLines: 1, overflow: TextOverflow.fade, softWrap: false),
               ),
             ],
           ),

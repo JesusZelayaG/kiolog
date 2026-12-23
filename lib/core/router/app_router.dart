@@ -1,5 +1,6 @@
 import 'package:kiolog/core/domain/day.dart';
 import 'package:go_router/go_router.dart';
+import '../theme/motion.dart';
 import '../../features/achievements/presentation/pages/achievements_page.dart';
 import '../../features/rewards/presentation/rewards_page.dart';
 import '../../features/exercise/presentation/pages/exercise_config_page.dart';
@@ -27,23 +28,23 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
           routes: [
             GoRoute(
               path: '/',
-              builder: (context, state) => const HomePage(),
+              pageBuilder: (context, state) => tabSlidePage(state, 0, const HomePage()),
             ),
             GoRoute(
               path: '/nutrition',
-              builder: (context, state) => const NutritionPage(),
+              pageBuilder: (context, state) => tabSlidePage(state, 1, const NutritionPage()),
             ),
             GoRoute(
               path: '/exercise',
-              builder: (context, state) => const ExercisePage(),
+              pageBuilder: (context, state) => tabSlidePage(state, 2, const ExercisePage()),
             ),
             GoRoute(
               path: '/progress',
-              builder: (context, state) => const ProgressPage(),
+              pageBuilder: (context, state) => tabSlidePage(state, 3, const ProgressPage()),
             ),
             GoRoute(
               path: '/settings',
-              builder: (context, state) => const SettingsPage(),
+              pageBuilder: (context, state) => tabSlidePage(state, 4, const SettingsPage()),
             ),
           ],
         ),

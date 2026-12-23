@@ -25,6 +25,13 @@ class _EntranceState extends State<Entrance> with SingleTickerProviderStateMixin
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Con "quitar animaciones" aparece ya en su lugar.
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) _controller.value = 1;
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();

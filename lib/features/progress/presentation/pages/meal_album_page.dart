@@ -79,7 +79,8 @@ class _MealAlbumPageState extends State<MealAlbumPage> {
             padding: const EdgeInsets.all(24),
             child: Text('No hay fotos con este filtro.', textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
           ),
-        for (final day in byDay.entries) _DayGrid(day: day.key, entries: day.value, all: shown),
+        for (final day in byDay.entries)
+          _DayGrid(key: ValueKey('$_filter ${day.key}'), day: day.key, entries: day.value, all: shown),
       ],
     ];
     return ThemedPage(
@@ -87,7 +88,9 @@ class _MealAlbumPageState extends State<MealAlbumPage> {
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
         itemCount: items.length,
         separatorBuilder: (_, __) => const SizedBox(height: 14),
-        itemBuilder: (context, i) => Entrance(index: i, child: items[i]),
+        // Las tarjetas de días llevan el filtro en su llave: al cambiarlo,
+        // vuelven a entrar escalonadas.
+        itemBuilder: (context, i) => Entrance(key: items[i].key, index: i, child: items[i]),
       ),
     );
   }
@@ -167,7 +170,7 @@ class _Empty extends StatelessWidget {
 }
 
 class _DayGrid extends StatelessWidget {
-  const _DayGrid({required this.day, required this.entries, required this.all});
+  const _DayGrid({super.key, required this.day, required this.entries, required this.all});
 
   final DateTime day;
   final List<MealPhotoEntry> entries;
