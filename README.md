@@ -39,10 +39,12 @@ Y como son datos de salud, se quedan en el teléfono: sin cuentas, sin servidore
 | | Módulo | Qué hace |
 |:-:|---|---|
 | 🥗 | **Nutrición** | El plan por tiempos de comida (desayuno, almuerzo, refacción y cena) con sus opciones. Registra la opción del plan, lo que comiste fuera del plan o "no seguí el plan", con foto del platillo. |
-| 🏋️ | **Ejercicio** | Rutinas por día con series, rangos de repeticiones, pirámides, drop sets, notas del entrenador y un video o imagen de referencia por ejercicio. También registra cardio. Peso en kg o lb. |
+| 🏋️ | **Ejercicio** | Rutinas por día; cada serie con su propio peso y repeticiones, drop sets, notas del entrenador y un video o imagen de referencia por ejercicio. También registra cardio. Peso en kg o lb. |
 | 💧 | **Agua** | Registro en ml o litros contra la meta diaria. |
 | 🌙 | **Sueño** | Hora de dormir y de despertar, con varias tomas por día (siestas incluidas). |
 | 📈 | **Progreso** | Gráfica de peso, medidas antropométricas de cada consulta, un álbum de comidas y un álbum diario de progreso (hasta 3 fotos o videos cortos por día). |
+| 🛒 | **Lista de compras** | Despensa por secciones y frecuencia (semanal, quincenal o mensual). Sugiere qué comprar según lo que te queda, guarda lo que pagas en cada súper y los precios que ves en sus páginas, y muestra el más barato. |
+| 💵 | **Gastos** | Gasto por semana y por mes, por sección y por plan alimenticio, qué tanto compras lo justo y lo que se pierde. Se exporta en PDF o CSV. |
 | 📅 | **Historial** | Vistas por mes y por día comparadas con tus metas, con días seguidos y días sobre el 70 %. |
 | 🩺 | **Consultas** | Próxima cita con recordatorio la noche anterior y 2 horas antes. |
 | 📄 | **Reporte PDF** | Cumplimiento, gráficas diarias, tabla semanal, calendario de ejercicio y cardio, registro diario y consultas. Listo para compartir con tu nutricionista. |
@@ -54,7 +56,7 @@ Y como son datos de salud, se quedan en el teléfono: sin cuentas, sin servidore
 
 - 📵 **Sin cuentas ni servidores.** Todo vive en una base SQLite dentro del teléfono.
 - ✈️ **Funciona sin internet.** El registro diario es completamente local.
-- 🤝 **Tú decides qué compartir.** El reporte PDF sale solo cuando tú lo compartes.
+- 🤝 **Tú decides qué compartir.** Los reportes y exportaciones salen solo cuando tú los compartes.
 
 Lee la [política de privacidad](https://jesuszelayag.github.io/kiolog/privacidad.html) completa.
 
@@ -69,10 +71,11 @@ Lee la [política de privacidad](https://jesuszelayag.github.io/kiolog/privacida
 |---|---|
 | Framework | Flutter (Android primero) |
 | Estado | `flutter_bloc` |
-| Base de datos | Drift sobre SQLite (schema v19) |
+| Base de datos | Drift sobre SQLite (schema v20) |
 | Inyección de dependencias y navegación | `get_it`, `go_router` |
 | Notificaciones | `flutter_local_notifications` |
-| PDF y compartir | `pdf`, `share_plus` |
+| Gráficas | `fl_chart` |
+| PDF, CSV y compartir | `pdf`, `share_plus` |
 | Multimedia | `image_picker`, `video_player`, `youtube_player_iframe` |
 
 La arquitectura sigue BLoC con capas por feature (`data/`, `domain/`, `presentation/`):
@@ -81,7 +84,8 @@ La arquitectura sigue BLoC con capas por feature (`data/`, `domain/`, `presentat
 lib/
 ├── core/        # base de datos, DAOs, DI, router, tema, notificaciones
 ├── features/    # nutrition, exercise, water, sleep, progress, history,
-│                # reports, achievements, onboarding, settings, home
+│                # reports, shopping, achievements, onboarding,
+│                # settings, home
 └── shared/      # widgets compartidos
 site/            # página del proyecto (GitHub Pages)
 docs/superpowers # especificaciones y planes de diseño

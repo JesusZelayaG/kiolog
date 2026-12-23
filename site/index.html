@@ -154,6 +154,12 @@
     .c-water { --accent: #8FD3E8; }
     .c-sleep { --accent: #B9C2E8; }
     .c-pdf   { --accent: var(--gold); }
+    .i-shop  { background: #1F3326; color: #9FE0A8; }
+    .i-price { background: #2E2A1A; color: #F0C977; }
+    .i-cost  { background: #33241C; color: #F0A97A; }
+    .c-shop  { --accent: #9FE0A8; }
+    .c-price { --accent: #F0C977; }
+    .c-cost  { --accent: #F0A97A; }
 
     .extras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 18px; }
     .extra { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 20px 22px; }
@@ -358,7 +364,7 @@
       <div class="wrap">
         <div class="eyebrow">Funciones</div>
         <h2>Todo lo que te pide tu nutricionista, en un solo lugar.</h2>
-        <p class="section-lead">Seis módulos que trabajan juntos. Nutrición, hidratación y ejercicio se pueden encender o apagar, así que usas solo lo que tu proceso necesita.</p>
+        <p class="section-lead">Todo trabaja junto, desde el plan hasta la lista de compras. Nutrición, hidratación y ejercicio se pueden encender o apagar, así que usas solo lo que tu proceso necesita.</p>
 
         <div class="features">
           <article class="card c-food">
@@ -380,7 +386,7 @@
             </div>
             <p>Tu plan de entrenamiento por días. Inicia la sesión y registra el peso y las repeticiones de cada serie mientras entrenas.</p>
             <ul>
-              <li>Rangos de repeticiones, pirámides y drop sets</li>
+              <li>Peso y repeticiones por serie, con drop sets</li>
               <li>Notas del entrenador y video de referencia</li>
               <li>Cardio por tipo y minutos, en kg o lb</li>
             </ul>
@@ -431,6 +437,42 @@
               <li>Cumplimiento por módulo y por semana</li>
               <li>Gráficas diarias contra tus metas</li>
               <li>Se comparte desde la app en un toque</li>
+            </ul>
+          </article>
+          <article class="card c-shop">
+            <div class="card-head">
+              <div class="icon i-shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20.5" r="1.3"/><circle cx="17" cy="20.5" r="1.3"/></svg></div>
+              <div><span class="tag">Compras</span><h3>Lista de compras</h3></div>
+            </div>
+            <p>Tu despensa por secciones y por cada cuánto la compras. La lista te dice qué hace falta según lo que te queda en casa.</p>
+            <ul>
+              <li>Compra semanal, quincenal o mensual</li>
+              <li>Foto, unidad y cantidad habitual por producto</li>
+              <li>Ajustes sugeridos si compras de más</li>
+            </ul>
+          </article>
+          <article class="card c-price">
+            <div class="card-head">
+              <div class="icon i-price"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></div>
+              <div><span class="tag">Precios</span><h3>Precios por súper</h3></div>
+            </div>
+            <p>Anota lo que pagas en cada compra y los precios que ves en la página de cada súper, y compáralos.</p>
+            <ul>
+              <li>El súper más barato de cada producto</li>
+              <li>Cómo cambia el precio con el tiempo</li>
+              <li>Enlace a la página donde lo viste</li>
+            </ul>
+          </article>
+          <article class="card c-cost">
+            <div class="card-head">
+              <div class="icon i-cost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+              <div><span class="tag">Gastos</span><h3>Lo que cuesta tu plan</h3></div>
+            </div>
+            <p>Cuánto gastas por semana y por mes, en qué se va el dinero y cuánto cuesta cada plan alimenticio.</p>
+            <ul>
+              <li>Qué tanto compras lo justo y lo que se pierde</li>
+              <li>Exporta un reporte PDF o los datos en CSV</li>
+              <li>Ábrelos en Excel o Google Sheets</li>
             </ul>
           </article>
         </div>
@@ -485,7 +527,7 @@
             <p>Kiolog sabe qué días de tu plan ya hiciste esta semana y te propone el siguiente. Un toque inicia la sesión.</p>
             <ul class="checks">
               <li><span><b>Tu semana a la vista</b><small>Días de rutina y de cardio marcados, con tu avance contra la meta semanal.</small></span></li>
-              <li><span><b>Series con detalle</b><small>Peso y repeticiones por serie, pirámides, drop sets y la nota del entrenador en cada ejercicio.</small></span></li>
+              <li><span><b>Series con detalle</b><small>Cada serie con su propio peso y repeticiones, drop sets y la nota del entrenador en cada ejercicio.</small></span></li>
               <li><span><b>Constancia en el tiempo</b><small>Cumplimiento de las últimas 8 semanas, por semana o por mes.</small></span></li>
             </ul>
           </div>
@@ -519,6 +561,22 @@
             <ul class="checks">
               <li><span><b>Módulos independientes</b><small>Nutrición, hidratación y ejercicio se encienden o apagan por separado.</small></span></li>
               <li><span><b>Tres temas</b><small>Kiolog noche, Kiolog claro y Salvia, en verde salvia y terracota.</small></span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="show">
+          <div class="show-media">
+            <div class="phone"><img src="img/compras.webp" alt="Lista de compras con la próxima compra, lo que hace falta por sección y lo que todavía alcanza" width="540" height="1200" loading="lazy"></div>
+            <div class="phone"><img src="img/compras-gastos.webp" alt="Gastos de compras por semana y por sección, con el botón para exportar" width="540" height="1200" loading="lazy"></div>
+          </div>
+          <div>
+            <div class="eyebrow">Compras</div>
+            <h3>Compra lo justo y mira cuánto te cuesta.</h3>
+            <p>Kiolog lleva la cuenta de lo que tienes en casa y te dice qué comprar el día de tu compra. Cada compra guarda lo que pagaste, para ver cómo cambia lo que gastas con cada plan.</p>
+            <ul class="checks">
+              <li><span><b>La lista se arma sola</b><small>Por sección y por fecha de compra, con lo que todavía te alcanza aparte.</small></span></li>
+              <li><span><b>Precios por súper</b><small>Lo que pagaste y lo que viste en la página de cada súper, con el más barato marcado.</small></span></li>
+              <li><span><b>Gastos para compartir</b><small>Exporta tus gastos en PDF o en CSV desde el menú de compartir del teléfono.</small></span></li>
             </ul>
           </div>
         </div>
@@ -631,7 +689,7 @@
         <div class="privacy">
           <div>
             <h2>Tus datos se quedan en tu teléfono.</h2>
-            <p>Tu peso, tus medidas y tus fotos son datos personales. Kiolog no tiene cuentas ni servidores: todo vive en una base de datos dentro de tu teléfono, y el reporte solo sale cuando tú lo compartes.</p>
+            <p>Tu peso, tus medidas y tus fotos son datos personales. Kiolog no tiene cuentas ni servidores: todo vive en una base de datos dentro de tu teléfono, y los reportes y exportaciones solo salen cuando tú los compartes.</p>
             <p style="margin-top:18px"><a href="privacidad.html" style="color:#fff;font-weight:700">Lee la política de privacidad →</a></p>
           </div>
           <div class="facts">
