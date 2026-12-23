@@ -9,7 +9,7 @@
 Bitácora personal de salud para Android: plan alimenticio, ejercicio, agua, sueño y medidas,<br>
 con el reporte para tu nutricionista listo antes de cada consulta.
 
-![Versión](https://img.shields.io/badge/versión-0.7.1-6DAE3E?style=flat-square)
+![Versión](https://img.shields.io/badge/versión-0.8.0-6DAE3E?style=flat-square)
 ![Plataforma](https://img.shields.io/badge/plataforma-Android-3FAE6A?style=flat-square&logo=android&logoColor=white)
 ![Flutter](https://img.shields.io/badge/Flutter-3.47-1E7A4C?style=flat-square&logo=flutter&logoColor=white)
 ![Offline first](https://img.shields.io/badge/offline-first-8BBF3F?style=flat-square)
