@@ -47,6 +47,7 @@ Future<void> setupDependencies() async {
   getIt.registerLazySingleton(() => getIt<AppDatabase>().userProfileDao);
   getIt.registerLazySingleton(() => getIt<AppDatabase>().userModulesDao);
   getIt.registerLazySingleton(() => getIt<AppDatabase>().rewardsDao);
+  getIt.registerLazySingleton(() => getIt<AppDatabase>().shoppingDao);
   getIt.registerLazySingleton<ModulesCubit>(
     () => ModulesCubit(getIt<UserModulesDao>()),
   );

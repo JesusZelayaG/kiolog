@@ -13,6 +13,7 @@ import 'tables/achievements_tables.dart';
 import 'tables/config_tables.dart';
 import 'tables/user_modules_table.dart';
 import 'tables/rewards_tables.dart';
+import 'tables/shopping_tables.dart';
 
 import '../dao/nutrition_dao.dart';
 import '../dao/exercise_dao.dart';
@@ -23,6 +24,7 @@ import '../dao/achievements_dao.dart';
 import '../dao/user_profile_dao.dart';
 import '../dao/user_modules_dao.dart';
 import '../dao/rewards_dao.dart';
+import '../dao/shopping_dao.dart';
 
 part 'app_database.g.dart';
 
@@ -63,6 +65,14 @@ part 'app_database.g.dart';
     // Rewards
     MonthlyRewards,
     RewardSettings,
+    // Lista de compras
+    ShoppingStores,
+    PantryProducts,
+    ShoppingTrips,
+    PurchaseItems,
+    PriceSightings,
+    StockEvents,
+    ShoppingConfig,
   ],
   daos: [
     NutritionDao,
@@ -74,6 +84,7 @@ part 'app_database.g.dart';
     UserProfileDao,
     UserModulesDao,
     RewardsDao,
+    ShoppingDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -82,7 +93,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration {
@@ -175,6 +186,15 @@ class AppDatabase extends _$AppDatabase {
         }
         if (from < 19) {
           await m.createTable(progressMedia);
+        }
+        if (from < 20) {
+          await m.createTable(shoppingStores);
+          await m.createTable(pantryProducts);
+          await m.createTable(shoppingTrips);
+          await m.createTable(purchaseItems);
+          await m.createTable(priceSightings);
+          await m.createTable(stockEvents);
+          await m.createTable(shoppingConfig);
         }
       },
     );

@@ -1,5 +1,11 @@
 import 'package:kiolog/core/domain/day.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kiolog/core/dao/nutrition_dao.dart';
+import 'package:kiolog/core/dao/shopping_dao.dart';
+import 'package:kiolog/core/di/injection.dart';
+import 'package:kiolog/features/shopping/presentation/pages/shopping_page.dart';
+import 'package:kiolog/features/shopping/presentation/shopping_cubit.dart';
 import '../theme/motion.dart';
 import '../../features/achievements/presentation/pages/achievements_page.dart';
 import '../../features/rewards/presentation/rewards_page.dart';
@@ -47,6 +53,13 @@ GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
               pageBuilder: (context, state) => tabSlidePage(state, 4, const SettingsPage()),
             ),
           ],
+        ),
+        GoRoute(
+          path: '/shopping',
+          builder: (context, state) => BlocProvider(
+            create: (_) => ShoppingCubit(getIt<ShoppingDao>(), getIt<NutritionDao>())..load(),
+            child: const ShoppingPage(),
+          ),
         ),
         GoRoute(
           path: '/water',

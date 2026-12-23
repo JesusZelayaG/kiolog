@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
@@ -200,6 +201,11 @@ class _Header extends StatelessWidget {
               ),
             ],
           ),
+        ),
+        HeaderIconButton(
+          icon: IconsaxPlusBold.shopping_cart,
+          tooltip: 'Lista de compras',
+          onTap: () => context.push('/shopping'),
         ),
         HeaderIconButton(icon: IconsaxPlusBold.chart_2, tooltip: 'Progreso', onTap: onProgress),
         HeaderIconButton(icon: IconsaxPlusBold.book_1, tooltip: 'Planes', onTap: onPlans),
