@@ -2,6 +2,12 @@
 
 Los cambios de cada versión de Kiolog, del más reciente al más antiguo.
 
+## 0.8.1 · 22 de diciembre de 2026
+
+### Quitado
+- **Importar ficha por foto o PDF.** Se quitó junto con la librería de lectura de texto de Google (ML Kit), que podía enviar a Google métricas de uso. Así, Kiolog no usa ningún servicio de terceros aparte de la tipografía. Las medidas de cada consulta se siguen anotando a mano en Consultas. Si quieres la importación, puedes agregarla en tu propio fork del código.
+- La app pesa unos 13 MB menos.
+
 ## 0.8.0 · 22 de diciembre de 2026
 
 ### Nuevo
